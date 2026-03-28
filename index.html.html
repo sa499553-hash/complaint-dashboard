@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Complaint Analytics Dashboard</title>
+<script src="https://cdn.plot.ly/plotly-2.30.0.min.js"></script>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  padding: 20px;
+  background: linear-gradient(135deg, #dff1ff, #cce7ff);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+h2 {
+  width: 100%;
+  text-align: center;
+  color: #003366;
+}
+.upload-container {
+  width: 100%;
+  text-align: center;
+  margin-bottom: 20px;
+}
+.chart {
+  width: 40%;
+  min-width: 320px;
+  margin: 20px;
+  padding: 20px;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+}
+</style>
+</head>
+
+<body>
+
+<h2> Complaint Analytics Dashboard</h2>
+
+<div class="upload-container">
+  <input type="file" id="fileInput" accept=".json">
+</div>
+
+<div id="timeSeries" class="chart"></div>
+<div id="resolutionChart" class="chart"></div>
+<div id="statusChart" class="chart"></div>
+<div id="geoChart" class="chart"></div>
+<div id="feedbackChart" class="chart"></div>
+
+<script>
+const baseLayout = {
+  paper_bgcolor: 'rgba(0,0,0,0)',
+  plot_bgcolor: 'rgba(0,0,0,0)',
+  font: { color: '#003366' }
+};
+
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  const reader = new FileReader();
+
+  reader.onload = function(ev) {
+    const data = JSON.parse(ev.target.result);
+    createDashboard(Array.isArray(data) ? data : [data]);
+  };
+
+  reader.readAsText(file);
+});
+
+function createDashboard(data) {
+  complaintsOverTime(data);
+  resolutionByDept(data);
+  statusBreakdown(data);
+  geoDistribution(data);
+  feedbackAnalysis(data);
+}
+
+function complaintsOverTime(data) {
+  Plotly.purge('timeSeries');
+  const counts = {};
+  data.forEach(d => {
+    const date = d.created_ts ? d.created_ts.split(" ")[0] : "Unknown";
+    counts[date] = (counts[date] || 0) + 1;
+  });
+
+  Plotly.newPlot('timeSeries', [{
+    x: Object.keys(counts),
+    y: Object.values(counts),
+    type: 'scatter',
+    mode: 'lines+markers'
+  }], { ...baseLayout, title: 'Complaints Over Time' });
+}
+
+function resolutionByDept(data) {
+  Plotly.purge('resolutionChart');
+  const map = {};
+  data.forEach(d => {
+    const dept = d.dept || "Unknown";
+    const val = Number(d.days_to_resolve) || 0;
+    if (!map[dept]) map[dept] = [];
+    map[dept].push(val);
+  });
+
+  const x = Object.keys(map);
+  const y = x.map(k => map[k].reduce((a,b)=>a+b,0)/map[k].length);
+
+  Plotly.newPlot('resolutionChart', [{ x, y, type: 'bar' }],
+    { ...baseLayout, title: 'Avg Resolution Time' });
+}
+
+function statusBreakdown(data) {
+  Plotly.purge('statusChart');
+  const map = {};
+  data.forEach(d => {
+    const s = d.status || "Unknown";
+    map[s] = (map[s] || 0) + 1;
+  });
+
+  Plotly.newPlot('statusChart', [{
+    labels: Object.keys(map),
+    values: Object.values(map),
+    type: 'pie'
+  }], { ...baseLayout, title: 'Status Breakdown' });
+}
+
+function geoDistribution(data) {
+  Plotly.purge('geoChart');
+  const map = {};
+  data.forEach(d => {
+    const dstr = d.district || "Unknown";
+    map[dstr] = (map[dstr] || 0) + 1;
+  });
+
+  Plotly.newPlot('geoChart', [{
+    x: Object.keys(map),
+    y: Object.values(map),
+    type: 'bar'
+  }], { ...baseLayout, title: 'District Distribution' });
+}
+
+function feedbackAnalysis(data) {
+  Plotly.purge('feedbackChart');
+  const map = {};
+  data.forEach(d => {
+    const dept = d.dept || "Unknown";
+    const val = Number(d.feedback_score) || 0;
+    if (!map[dept]) map[dept] = [];
+    map[dept].push(val);
+  });
+
+  const x = Object.keys(map);
+  const y = x.map(k => map[k].reduce((a,b)=>a+b,0)/map[k].length);
+
+  Plotly.newPlot('feedbackChart', [{ x, y, type: 'bar' }],
+    { ...baseLayout, title: 'Feedback Score' });
+}
+</script>
+
+</body>
+</html>
